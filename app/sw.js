@@ -1,0 +1,33 @@
+/* オフライン用 Service Worker。ファイルを変えたら VERSION を上げる */
+var VERSION = 'v2-20261127';
+var FILES = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/style.css',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'js/core/storage.js',
+  'js/core/numpad.js',
+  'js/core/app.js',
+  'js/subjects/gaisu/problems.js',
+  'js/subjects/gaisu/diagrams.js',
+  'js/subjects/gaisu/screens.js'
+];
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (keys) {
+    return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+
+// キャッシュ優先（オフラインでも動く）
+self.addEventListener('fetch', function (e) {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(function (hit) { return hit || fetch(e.request); }));
+});

@@ -1,3 +1,6 @@
 .DS_Store
 .claude/
 __pycache__/
+
+# ドリルのデータ（著作物）は公開リポジトリに入れない
+*.csv

@@ -1,5 +1,5 @@
 /* オフライン用 Service Worker。ファイルを変えたら VERSION を上げる */
-var VERSION = 'v5-20261129';
+var VERSION = 'v6-20261129';
 var FILES = [
   './',
   'index.html',
@@ -10,13 +10,17 @@ var FILES = [
   'icons/icon-512.png',
   'js/core/storage.js',
   'js/core/numpad.js',
+  'js/core/kanapad.js',
+  'js/core/handwrite.js',
   'js/core/app.js',
   'js/catalog.js',
   'js/subjects/gaisu/problems.js',
   'js/subjects/gaisu/diagrams.js',
   'js/subjects/gaisu/screens.js',
   'js/subjects/hissan/logic.js',
-  'js/subjects/hissan/screens.js'
+  'js/subjects/hissan/screens.js',
+  'js/subjects/chu-kokugo/kanji-data.js',
+  'js/subjects/chu-kokugo/kanji.js'
 ];
 
 self.addEventListener('install', function (e) {

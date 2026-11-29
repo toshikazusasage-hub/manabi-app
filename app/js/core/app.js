@@ -19,6 +19,8 @@
   /* opts: { title, back: 関数 or null, action: {label, onClick} or null, body: HTML, cls } → 本文の要素を返す */
   function render(opts) {
     if (window.Numpad) Numpad.detachAll();
+    if (window.Kanapad) Kanapad.detachAll();
+    if (window.Handwrite) Handwrite.destroyActive();
     root.className = 'screen ' + (opts.cls || '');
     root.innerHTML =
       '<header class="bar">' +
@@ -146,6 +148,12 @@
     });
   }
 
+  // 教科を開く（単元から教科の一覧にもどるときに使う）
+  function openSubject(id) {
+    var s = findSubject(id);
+    if (!s) home(); else if (s.open) s.open(); else unitMenu(s);
+  }
+
   // まだ作っていない単元（「じゅんびちゅう」で表示。本物を registerUnit すると置きかわる）
   function unitPlaceholder(subjectId, id, title, icon) {
     registerUnit(subjectId, { id: id, title: title, icon: icon, ready: false });
@@ -166,6 +174,6 @@
 
   window.App = {
     render: render, home: home, esc: esc,
-    registerCourse: registerCourse, registerSubject: registerSubject, registerUnit: registerUnit, unitPlaceholder: unitPlaceholder
+    registerCourse: registerCourse, registerSubject: registerSubject, registerUnit: registerUnit, unitPlaceholder: unitPlaceholder, openSubject: openSubject
   };
 })();

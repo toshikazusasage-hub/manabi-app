@@ -51,7 +51,6 @@
     root = document.getElementById('app');
     placeholder('漢字', '漢', '#E85D75');
     placeholder('英単語', 'ABC', '#2BB673');
-    placeholder('計算', '＋−', '#3D8BFF');
     home();
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('sw.js').catch(function () { /* オフライン非対応の環境でも動かす */ });

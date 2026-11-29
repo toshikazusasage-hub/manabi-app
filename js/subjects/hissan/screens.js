@@ -27,16 +27,20 @@
     d.div.a = pick(dv.a, L.div.a[0], L.div.a[1], 2);
     d.div.b = pick(dv.b, L.div.b[0], Math.min(L.div.b[1], d.div.a), 1);
     d.div.rem = REM_LABEL[dv.rem] ? dv.rem : 'rand';
+    d.guide = s.guide !== false;     // ガイド（説明・色分け・ヒント）。記録がないときは「あり」
     return d;
   }
   var settings = loadSettings();
   function saveSettings() { prefs.set(settings); }
   function cfgOf() {
     var o = settings.op, c = settings[o];
-    return o === 'div' ? { op: 'div', a: c.a, b: c.b, rem: c.rem } : { op: 'mul', a: c.a, b: c.b };
+    var cfg = o === 'div' ? { op: 'div', a: c.a, b: c.b, rem: c.rem } : { op: 'mul', a: c.a, b: c.b };
+    cfg.guide = settings.guide;
+    return cfg;
   }
   function cfgLabel(cfg) {
-    return cfg.op === 'div' ? cfg.a + 'けた÷' + cfg.b + 'けた（あまり' + REM_LABEL[cfg.rem] + '）' : cfg.a + 'けた×' + cfg.b + 'けた';
+    return (cfg.op === 'div' ? cfg.a + 'けた÷' + cfg.b + 'けた（あまり' + REM_LABEL[cfg.rem] + '）' : cfg.a + 'けた×' + cfg.b + 'けた') +
+      (cfg.guide === false ? '・ガイドなし' : '');
   }
 
   /* キーボード（Mac で確認する用）。筆算の画面がなくなったら自動で外れる */
@@ -85,6 +89,9 @@
         var on = p[0] === c.a && p[1] === c.b;
         return '<button class="hs-preset' + (on ? ' on' : '') + '" data-a="' + p[0] + '" data-b="' + p[1] + '">' + p[0] + 'けた' + (op === 'mul' ? '×' : '÷') + p[1] + 'けた</button>';
       }).join('') + '</div></div>' +
+      '<div class="hs-row"><span class="hs-rowlab">ガイド</span>' +
+      seg('guide', ['on', 'off'], settings.guide ? 'on' : 'off', function (v) { return v === 'on' ? 'あり' : 'なし'; }) + '</div>' +
+      '<p class="hs-guide-note">' + (settings.guide ? 'つぎに やることを 1つずつ おしえてくれるよ' : 'せつめい・色分け・ヒント・くり上がりの数なしで、自分の力で とこう') + '</p>' +
       '<p class="hs-sample">れい：<b>' + esc(sample.text) + '</b></p>' +
       '</div>' +
       '<button class="mbtn big primary hs-start" id="hs-start"><span class="m-title">' + PER_SET + 'もん はじめる</span><span class="m-sub">' + esc(cfgLabel(cfgOf())) + '</span></button>' +
@@ -102,6 +109,7 @@
       else if (b.classList.contains('hs-segbtn')) {
         var name = b.parentNode.dataset.name, v = b.dataset.v;
         if (name === 'op') settings.op = v;
+        else if (name === 'guide') settings.guide = v === 'on';
         else if (name === 'rem') cur.rem = v;
         else cur[name] = Number(v);
         if (settings.op === 'div' && cur.b > cur.a) cur.b = cur.a;   // わる数のけた数 ≦ わられる数のけた数
@@ -127,6 +135,8 @@
   function showProblem() {
     var p = S.list[S.idx] || (S.list[S.idx] = H.gen(S.cfg));
     var P = { p: p, step: 0, miss: 0, hintLv: 0, missTotal: 0, hintTotal: 0, reveal: 0, done: false };
+    var guide = S.cfg.guide !== false;
+    function kcls(kind) { return 'k-' + (guide ? kind : 'none'); }   // ガイドなしは 色分けしない
     var dots = range(0, PER_SET - 1).map(function (i) {
       var r = S.results[i];
       return '<span class="dot' + (i === S.idx ? ' now' : r ? (r.perfect ? ' ok' : ' ng') : '') + '"></span>';
@@ -140,7 +150,7 @@
         '<section class="hs-paper" id="hs-paper">' +
         '<p class="hs-q">' + esc(p.text) + '</p>' +
         '<div class="hs-grid" id="hs-grid"></div>' +
-        '<div class="hs-legend">' + LEGEND[p.op].map(function (k) { return '<span class="hs-chip k-' + k + '">' + KIND_NAME[k] + '</span>'; }).join('') + '</div>' +
+        (guide ? '<div class="hs-legend">' + LEGEND[p.op].map(function (k) { return '<span class="hs-chip k-' + k + '">' + KIND_NAME[k] + '</span>'; }).join('') + '</div>' : '') +
         '</section>' +
         '<section class="hs-side" id="hs-side"></section>' +
         '</div>'
@@ -164,7 +174,7 @@
       for (var i = 0; i < P.step; i++) {
         var s = p.steps[i];
         written[s.r + ',' + s.c] = s.kind;
-        if (s.memo) memos[s.memo.r + ',' + s.memo.c] = s.memo.v;
+        if (s.memo && guide) memos[s.memo.r + ',' + s.memo.c] = s.memo.v;   // ガイドなしは くり上がりも出さない
       }
       // 下線は、その行を書きはじめてから出す（先の行の線が見えると まよう）
       var started = {};
@@ -175,11 +185,11 @@
         row.forEach(function (cell, c) {
           var key = r + ',' + c, kind = written[key], cls = ['hs-cell'], v = '';
           if (cell.g) { cls.push('g'); v = cell.v; if (cell.v === '×') cls.push('op'); }
-          else if (kind) { cls.push('w', 'k-' + kind); v = cell.v; if (cell.fade) cls.push('fade'); }
+          else if (kind) { cls.push('w', kcls(kind)); v = cell.v; if (cell.fade) cls.push('fade'); }
           if (cell.ul && (started[r] || row.some(function (x) { return x.g; }))) cls.push('ul');
           if (cell.bar) cls.push('topline');
           if (cell.br) cls.push('br');
-          if (!P.done && st && st.r === r && st.c === c) { cls.push('active', 'k-' + st.kind); if (flashWrong != null) { cls.push('wrong'); v = flashWrong; } }
+          if (!P.done && st && st.r === r && st.c === c) { cls.push('active', kcls(st.kind)); if (flashWrong != null) { cls.push('wrong'); v = flashWrong; } }
           html += '<div class="' + cls.join(' ') + '">' + (v === '' ? '' : '<span class="hs-v">' + v + '</span>') +
             (memos[key] != null ? '<span class="hs-memo">' + memos[key] + '</span>' : '') + '</div>';
         });
@@ -190,6 +200,20 @@
     function drawSide(fb) {
       if (P.done) { drawDone(); return; }
       var st = p.steps[P.step];
+      var pad = '<div class="hs-pad" id="hs-pad">' +
+        [7, 8, 9, 4, 5, 6, 1, 2, 3, 0].map(function (d) { return '<button class="key' + (d === 0 ? ' zero' : '') + '" data-d="' + d + '">' + d + '</button>'; }).join('') +
+        '</div>';
+      if (!guide) {
+        side.innerHTML =
+          '<div class="hs-guide k-none">' +
+          '<div class="hs-guide-head"><span class="hs-lab">ガイドなし</span></div>' +
+          '<p class="hs-ask">光っている マスに 数字を入れよう</p>' +
+          (fb ? '<p class="hs-fb">' + esc(fb) + '</p>' : '') +
+          (P.miss >= 2 ? '<div class="hs-guide-btns"><button class="hs-reveal" id="hs-reveal">こたえを入れる</button></div>' : '') +
+          '</div>' + pad;
+        setKeys(input);
+        return;
+      }
       var hints = st.hints.slice(0, P.hintLv).map(function (h, i) { return '<li>' + esc(h) + '</li>'; }).join('');
       side.innerHTML =
         '<div class="hs-guide k-' + st.kind + '">' +
@@ -200,14 +224,12 @@
         '<div class="hs-guide-btns">' +
         (P.hintLv < st.hints.length ? '<button class="hint-btn" id="hs-hint">💡 ヒント' + (P.hintLv ? 'をもっと' : '') + '</button>' : '') +
         (P.miss >= 2 ? '<button class="hs-reveal" id="hs-reveal">こたえを入れる</button>' : '') +
-        '</div></div>' +
-        '<div class="hs-pad" id="hs-pad">' +
-        [7, 8, 9, 4, 5, 6, 1, 2, 3, 0].map(function (d) { return '<button class="key' + (d === 0 ? ' zero' : '') + '" data-d="' + d + '">' + d + '</button>'; }).join('') +
-        '</div>';
+        '</div></div>' + pad;
       setKeys(input);
     }
 
     function feedback(st, d) {
+      if (!guide) return 'ちがうよ。もう一度 考えてみよう';
       if (st.kind === 'tateru') {
         var m = d * st.b;
         if (m > st.cur) return d + ' × ' + st.b + ' = ' + m + ' で、' + st.cur + ' より 大きすぎるよ。もっと 小さい数を たてよう';
@@ -250,7 +272,7 @@
       if (!S.results[S.idx]) {
         S.results[S.idx] = { p: p, perfect: perfect, miss: P.missTotal, hints: P.hintTotal, reveal: P.reveal };
         store.add({ op: p.op, a: p.a, b: p.b, text: p.text, answer: p.answer, cfg: cfgLabel(S.cfg),
-          miss: P.missTotal, hints: P.hintTotal, reveal: P.reveal, correct: perfect });
+          miss: P.missTotal, hints: P.hintTotal, reveal: P.reveal, guide: guide, correct: perfect });
       }
       side.innerHTML =
         '<div class="feedback ' + (perfect ? 'ok' : 'ng') + '">' +

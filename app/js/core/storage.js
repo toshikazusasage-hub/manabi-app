@@ -28,6 +28,17 @@
     };
   }
 
+  // 設定（教科ごと・1つのオブジェクト）。読めないときは def を返す
+  function prefs(name, def) {
+    var key = PREFIX + name + '.settings';
+    return {
+      get: function () {
+        try { var v = JSON.parse(localStorage.getItem(key)); return v && typeof v === 'object' ? v : def; } catch (e) { return def; }
+      },
+      set: function (v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 保存できなくても動かす */ } }
+    };
+  }
+
   // CSV を作ってダウンロード（Excel で文字化けしないよう BOM 付き）
   function downloadCSV(filename, header, rows) {
     var esc = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -41,5 +52,5 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  window.Store = { subject: subject, today: today, downloadCSV: downloadCSV };
+  window.Store = { subject: subject, prefs: prefs, today: today, downloadCSV: downloadCSV };
 })();

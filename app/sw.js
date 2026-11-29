@@ -1,5 +1,5 @@
 /* オフライン用 Service Worker。ファイルを変えたら VERSION を上げる */
-var VERSION = 'v2-20261127';
+var VERSION = 'v3-20261129';
 var FILES = [
   './',
   'index.html',
@@ -13,7 +13,9 @@ var FILES = [
   'js/core/app.js',
   'js/subjects/gaisu/problems.js',
   'js/subjects/gaisu/diagrams.js',
-  'js/subjects/gaisu/screens.js'
+  'js/subjects/gaisu/screens.js',
+  'js/subjects/hissan/logic.js',
+  'js/subjects/hissan/screens.js'
 ];
 
 self.addEventListener('install', function (e) {

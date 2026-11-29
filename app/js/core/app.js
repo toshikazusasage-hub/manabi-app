@@ -168,7 +168,17 @@
     if (current) document.body.className = current.cls || '';
     home();
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* オフライン非対応の環境でも動かす */ });
+      // 新しい版に入れかわったら1回だけ読み込み直す（アプリを開き直さなくても最新になる）
+      var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloaded) return;
+        reloaded = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        // ホーム画面のアプリは開いたままのことが多いので、前面に戻ったときも更新を確かめる
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+      }).catch(function () { /* オフライン非対応の環境でも動かす */ });
     }
   });
 

@@ -1,5 +1,5 @@
 /* オフライン用 Service Worker。ファイルを変えたら VERSION を上げる */
-var VERSION = 'v4-20261129';
+var VERSION = 'v5-20261129';
 var FILES = [
   './',
   'index.html',

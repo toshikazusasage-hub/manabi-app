@@ -1,5 +1,5 @@
 /* オフライン用 Service Worker。ファイルを変えたら VERSION を上げる */
-var VERSION = 'v3-20261129';
+var VERSION = 'v4-20261129';
 var FILES = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ var FILES = [
   'js/core/storage.js',
   'js/core/numpad.js',
   'js/core/app.js',
+  'js/catalog.js',
   'js/subjects/gaisu/problems.js',
   'js/subjects/gaisu/diagrams.js',
   'js/subjects/gaisu/screens.js',

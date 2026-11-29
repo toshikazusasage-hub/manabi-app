@@ -22,10 +22,17 @@ iPad の Safari で1人で使える学習用の練習アプリ。教科は「概
   - リポジトリ：https://github.com/toshikazusasage-hub/manabi-app （公開リポジトリ。個人情報・子どもの学年や名前を書かない）
   - コミットの作成者は GitHub の匿名アドレス（このリポジトリの git 設定済み）。実名・個人メールでコミットしない
 
-## 教科を追加するとき
-1. `app/js/subjects/<教科>/` を作り、`App.registerSubject({...})` で登録する（`gaisu/screens.js` が見本）
-2. `app/index.html` に script を追加し、`app/sw.js` の `FILES` にも追加する
-3. 記録は `Store.subject('<教科>')`、設定は `Store.prefs('<教科>', 既定値)` を使う（キーが教科ごとに分かれる）
+## 教科・単元を追加するとき
+画面は「コース（小学生／中学生）→ 教科 → 単元」。コースと準備中の教科・単元の一覧は `app/js/catalog.js`（目次）。
+- 小学生の教科（タイルから直接開く）
+  1. `app/js/subjects/<教科>/` を作り、`App.registerSubject({ id, title, icon, color, ready:true, open })` で登録する（`gaisu/screens.js` が見本）
+  2. 記録は `Store.subject('<教科>')`、設定は `Store.prefs('<教科>', 既定値)`
+- 中学生の単元（教科タイル → 単元一覧 → 単元）
+  1. 教科がなければ `catalog.js` に `App.registerSubject({ course:'chu', id:'chu-<教科>', ... })` を追加（open は書かない。単元一覧は core が作る）
+  2. `app/js/subjects/chu-<教科>/<単元>.js` を作り、`App.registerUnit('chu-<教科>', { id, title, icon, sub, ready:true, open })` で登録（同じ id の準備中は置きかわる）
+  3. 記録キーは `Store.subject('chu-<単元>')` のように `chu-` を付け、小学生と混ざらないようにする
+- どちらも `app/index.html` に script を追加（catalog.js より後）し、`app/sw.js` の `FILES` にも追加する
+- 最後に選んだコースは `gakushu.v1.app.settings` に保存され、次回はそのホームから始まる
 
 ## 注意
 - ビルドなし・外部ライブラリなし（オフラインで動かすため）

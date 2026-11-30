@@ -151,6 +151,25 @@
     return out;
   }
 
+  /* 出題リストを作る。opt：{ order:'seq'|'random', count:'all'|数, weighted, weakOnly }
+     seq＝ページ→番号の順で先頭から count 問。random＝weighted なら苦手を多めに、でなければシャッフル */
+  function pickList(items, records, mode, opt, rand) {
+    rand = rand || Math.random;
+    opt = opt || {};
+    var st = itemStats(records || [], mode);
+    var pool = opt.weakOnly ? items.filter(function (it) { return isWeak(st[it.id]); }) : items.slice();
+    var n = opt.count === 'all' || !(Number(opt.count) > 0) ? pool.length : Math.min(Number(opt.count), pool.length);
+    if (opt.order === 'seq') {
+      return pool.sort(function (a, b) { return a.page - b.page || a.no - b.no; }).slice(0, n);
+    }
+    if (opt.weighted) return buildSet(pool, records, mode, n, false, rand);
+    for (var i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1)), t = pool[i];
+      pool[i] = pool[j]; pool[j] = t;
+    }
+    return pool.slice(0, n);
+  }
+
   function weakCount(items, records, mode) {
     var st = itemStats(records || [], mode);
     return items.filter(function (it) { return isWeak(st[it.id]); }).length;
@@ -169,7 +188,7 @@
     parseCSV: parseCSV, importCSV: importCSV, kyuFromName: kyuFromName,
     splitSentence: splitSentence, isCorrectReading: isCorrectReading,
     kyuList: kyuList, pages: pages, inRange: inRange,
-    itemStats: itemStats, wrongRate: wrongRate, isWeak: isWeak, buildSet: buildSet, weakCount: weakCount,
+    itemStats: itemStats, wrongRate: wrongRate, isWeak: isWeak, buildSet: buildSet, pickList: pickList, weakCount: weakCount,
     SAMPLE: SAMPLE, READING: READING
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

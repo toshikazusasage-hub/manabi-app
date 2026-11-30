@@ -7,9 +7,10 @@
   var PER_SET = 10;
   var store = Store.subject('chu-kanji');                 // 解答の記録
   var dataStore = Store.prefs('chu-kanji-data', {});       // 読み込んだドリル { 級: [問題] }（端末内のみ）
-  var prefs = Store.prefs('chu-kanji', {});                // 範囲 { kyu, from, to }
+  var prefs = Store.prefs('chu-kanji', {});                // 設定 { kyu, from, to, style, order, count }
   var MODE_NAME = { read: '読み', write: '書き取り' };
   var KIND_NAME = { normal: '', weak: '苦手', retry: 'もう一度' };
+  var STYLE_NAME = { input: '入力', card: '問題だけ' };
 
   function render(opts) { opts.cls = 'kanji ' + (opts.cls || ''); return App.render(opts); }
   function toSubject() { App.openSubject(SUBJECT); }
@@ -34,13 +35,32 @@
     if (from > to) { var t = from; from = to; to = t; }
     return { kyu: kyu, kyus: kyus, items: items, pages: pages, from: from, to: to, list: K.inRange(items, from, to), sample: false };
   }
-  function saveRange(kyu, from, to) { prefs.set({ kyu: kyu, from: from, to: to }); }
+  // 設定（範囲・答え方・順番・問題数）は1つのオブジェクトに合成して保存する
+  function getPrefs() {
+    var p = prefs.get() || {};
+    return {
+      style: p.style === 'card' ? 'card' : 'input',
+      order: p.order === 'seq' ? 'seq' : 'random',
+      count: p.count === 'all' ? 'all' : Number(p.count) > 0 ? Number(p.count) : PER_SET
+    };
+  }
+  function setPrefs(patch) {
+    var p = prefs.get() || {};
+    Object.keys(patch).forEach(function (k) { p[k] = patch[k]; });
+    prefs.set(p);
+  }
+  function saveRange(kyu, from, to) { setPrefs({ kyu: kyu, from: from, to: to }); }
+  function countOf(list) { var c = getPrefs().count; return c === 'all' ? list.length : Math.min(c, list.length); }
+  function pickOpts(weakOnly) {
+    var P = getPrefs();
+    return { order: P.order, count: P.count, weighted: P.style === 'input', weakOnly: weakOnly };
+  }
 
   function kyuLabel(k) { return /^準?\d+$/.test(k) ? k + '級' : k; }
 
   /* ---------- メニュー ---------- */
   function menu() {
-    var R = currentRange(), recs = store.all();
+    var R = currentRange(), recs = store.all(), P = getPrefs();
     var weakR = K.weakCount(R.list, recs, 'read'), weakW = K.weakCount(R.list, recs, 'write');
     var todayN = recs.filter(function (r) { return r.date === Store.today(); }).length;
 
@@ -61,8 +81,11 @@
       body:
         '<p class="lead">' + (todayN ? '今日は <b>' + todayN + '問</b> 解いた！' : '読みと書き取りの練習') + '</p>' +
         '<div class="menu">' + rangeHTML +
-        '<button class="mbtn big primary" data-go="read"><span class="m-title">読み ' + Math.min(PER_SET, R.list.length) + '問</span><span class="m-sub">漢字の読みを ひらがなで入力する</span></button>' +
-        '<button class="mbtn big primary kj-write" data-go="write"><span class="m-title">書き取り ' + Math.min(PER_SET, R.list.length) + '問</span><span class="m-sub">マスに書いて、答えを見て ○× をつける</span></button>' +
+        optsHTML(R) +
+        '<button class="mbtn big primary" data-go="read"><span class="m-title">読み ' + countOf(R.list) + '問</span><span class="m-sub">' +
+          (P.style === 'card' ? '例文を読んで、答えを見て ○× をつける' : '漢字の読みを ひらがなで入力する') + '</span></button>' +
+        '<button class="mbtn big primary kj-write" data-go="write"><span class="m-title">書き取り ' + countOf(R.list) + '問</span><span class="m-sub">' +
+          (P.style === 'card' ? 'ノートなどに書いて、答えを見て ○× をつける' : 'マスに書いて、答えを見て ○× をつける') + '</span></button>' +
         '<h2>苦手を練習</h2>' +
         '<button class="mbtn" data-go="weak-read"' + (weakR ? '' : ' disabled') + '><span class="m-title">苦手な読み（' + weakR + '問）</span><span class="m-sub">最後に×だった・何度も×の問題</span></button>' +
         '<button class="mbtn" data-go="weak-write"' + (weakW ? '' : ' disabled') + '><span class="m-title">苦手な書き取り（' + weakW + '問）</span></button>' +
@@ -84,15 +107,44 @@
         saveRange(R.kyu, f, t); menu(); return;
       }
       if (b.dataset.all) { saveRange(R.kyu, R.pages[0], R.pages[R.pages.length - 1]); menu(); return; }
+      if (b.dataset.set) {
+        var v = b.dataset.v;
+        var patch = {};
+        patch[b.dataset.set] = b.dataset.set === 'count' && v !== 'all' ? Number(v) : v;
+        setPrefs(patch); menu(); return;
+      }
+      if (b.dataset.cnt) {
+        var base = P.count === 'all' ? R.list.length : P.count, d = Number(b.dataset.cnt);
+        var nx = d > 0 ? Math.floor(base / 5) * 5 + 5 : Math.ceil(base / 5) * 5 - 5; // 5問ずつ（5の倍数にそろえる）
+        setPrefs({ count: Math.max(1, Math.min(Math.max(1, R.list.length), nx)) }); menu(); return;
+      }
       var go = b.dataset.go;
       if (go === 'records') records();
       else if (go === 'parent') parent();
-      else if (go === 'read' || go === 'write') start(go, 'normal', K.buildSet(R.list, store.all(), go, PER_SET, false));
+      else if (go === 'read' || go === 'write') start(go, 'normal', K.pickList(R.list, store.all(), go, pickOpts(false)));
       else if (go === 'weak-read' || go === 'weak-write') {
         var m = go.slice(5);
-        start(m, 'weak', K.buildSet(R.list, store.all(), m, PER_SET, true));
+        start(m, 'weak', K.pickList(R.list, store.all(), m, pickOpts(true)));
       }
     });
+  }
+
+  // 答え方・順番・問題数
+  function optsHTML(R) {
+    var P = getPrefs();
+    function seg(name, values, labels) {
+      return '<div class="hs-seg kj-seg">' + values.map(function (v, i) {
+        var on = String(P[name]) === String(v);
+        return '<button class="hs-segbtn' + (on ? ' on' : '') + '" data-set="' + name + '" data-v="' + v + '">' + labels[i] + '</button>';
+      }).join('') + '</div>';
+    }
+    var cnt = P.count === 'all' ? '全問' : P.count + '問';
+    return '<section class="kj-range kj-opts">' +
+      '<div class="kj-row"><span class="kj-lab">答え方</span>' + seg('style', ['input', 'card'], ['入力して答える', '問題だけ']) + '</div>' +
+      '<div class="kj-row"><span class="kj-lab">順番</span>' + seg('order', ['seq', 'random'], ['ドリルの順', 'ランダム']) + '</div>' +
+      '<div class="kj-row"><span class="kj-lab">問題数</span>' + seg('count', ['all', 10, 20, 30], ['全問', '10', '20', '30']) +
+      '<span class="kj-step"><button class="kj-sbtn" data-cnt="-1">−</button><b class="kj-page kj-cnt">' + cnt + '</b><button class="kj-sbtn" data-cnt="1">＋</button></span></div>' +
+      '</section>';
   }
 
   function stepper(which, v) {
@@ -104,14 +156,20 @@
   /* ---------- 出題 ---------- */
   var S = null;
 
-  function start(mode, kind, list) {
+  function start(mode, kind, list, style) {
     if (!list.length) { alert('この範囲に問題がありません'); return; }
-    S = { mode: mode, kind: kind, list: list, idx: 0, results: [] };
+    S = { mode: mode, kind: kind, style: style || getPrefs().style, list: list, idx: 0, results: [] };
     showQuestion();
   }
 
   function confirmQuit() {
-    if (S && S.results.length > 0 && S.idx < S.list.length && !confirm('途中でやめますか？（ここまでの記録は残ります）')) return;
+    var midway = S && S.results.length > 0 && S.idx < S.list.length;
+    if (midway && S.style === 'card') {
+      // 問題だけ：問題数が多いので、やめたらそこまでの結果を出す
+      if (confirm('ここでやめて、ここまでの結果を見ますか？（記録は残ります）')) result();
+      return;
+    }
+    if (midway && !confirm('途中でやめますか？（ここまでの記録は残ります）')) return;
     menu();
   }
 
@@ -122,15 +180,62 @@
     return esc(p[0]) + target + esc(p[2]);
   }
 
-  function headTitle() { return TITLE + '　' + MODE_NAME[S.mode] + (KIND_NAME[S.kind] ? '（' + KIND_NAME[S.kind] + '）' : ''); }
+  function headTitle() {
+    var tags = [];
+    if (S.style === 'card') tags.push('問題だけ');
+    if (KIND_NAME[S.kind]) tags.push(KIND_NAME[S.kind]);
+    return TITLE + '　' + MODE_NAME[S.mode] + (tags.length ? '（' + tags.join('・') + '）' : '');
+  }
+
+  function metaHTML(it) {
+    return '<span class="badge kj-badge">' + esc(kyuLabel(it.kyu)) + (it.kyu === 'おためし' ? '' : '　p' + it.page) + '</span>';
+  }
+
+  /* 問題だけ：例文を出し、ボタンで答えを見せて、自分で ○× */
+  function showCard() {
+    var it = S.list[S.idx], total = S.list.length;
+    var okN = S.results.filter(function (r) { return r.correct; }).length, ngN = S.results.length - okN;
+    var ask = S.mode === 'read' ? '太字の漢字を 読んでみよう' : '線の部分を 漢字で書いてみよう（ノートなどに）';
+    var main = render({
+      title: headTitle(), back: confirmQuit,
+      body:
+        '<div class="progress kj-prog"><span class="pnum">' + (S.idx + 1) + ' / ' + total + '</span>' +
+        '<span class="kj-bar"><span style="width:' + (S.idx / total * 100) + '%"></span></span>' +
+        '<span class="kj-tally"><b class="ok">○' + okN + '</b> <b class="ng">×' + ngN + '</b></span></div>' +
+        '<section class="qcard kj-card kj-flash">' + metaHTML(it) + '<span class="qno">' + ask + '</span>' +
+        '<p class="kj-sentence kj-flash-sent" id="sent">' + sentenceHTML(it, S.mode, false) + '</p>' +
+        '<div class="kj-flash-ans" id="fans" hidden></div>' +
+        '<div class="kj-hw-btns" id="cbtns"><button class="kj-reveal" id="reveal">答えを見る</button></div>' +
+        '</section>'
+    });
+    main.querySelector('#reveal').addEventListener('click', function () {
+      main.querySelector('#sent').innerHTML = sentenceHTML(it, S.mode, true);
+      var fans = main.querySelector('#fans');
+      fans.hidden = false;
+      fans.innerHTML = S.mode === 'read'
+        ? '<span class="kj-flash-main">' + esc(it.r.join('・')) + '</span><span class="kj-flash-sub">' + esc(it.w) + '</span>'
+        : '<span class="kj-flash-main kj-mincho">' + esc(it.w) + '</span><span class="kj-flash-sub">' + esc(it.r.join('・')) + '</span>';
+      var btns = main.querySelector('#cbtns');
+      btns.innerHTML =
+        '<button class="kj-judge ok" data-ok="1">○ わかった</button>' +
+        '<button class="kj-judge ng" data-ok="0">× わからなかった</button>';
+      btns.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ok]');
+        if (!b) return;
+        record(it, '', b.dataset.ok === '1');
+        next();
+      });
+    });
+  }
 
   function showQuestion() {
+    if (S.style === 'card') { showCard(); return; }
     var it = S.list[S.idx], total = S.list.length;
     var dots = S.list.map(function (_, i) {
       var r = S.results[i];
       return '<span class="dot' + (i === S.idx ? ' now' : r ? (r.correct ? ' ok' : ' ng') : '') + '"></span>';
     }).join('');
-    var meta = '<span class="badge kj-badge">' + esc(kyuLabel(it.kyu)) + (it.kyu === 'おためし' ? '' : '　p' + it.page) + '</span>';
+    var meta = metaHTML(it);
     var ask = S.mode === 'read' ? '太字の漢字の読みを ひらがなで書こう' : '線のカタカナ・ひらがなを 漢字で書こう（送りがなも）';
 
     var main = render({
@@ -183,7 +288,7 @@
 
   function record(it, given, ok) {
     S.results[S.idx] = { it: it, given: given, correct: ok };
-    store.add({ mode: S.mode, kind: S.kind, id: it.id, kyu: it.kyu, page: it.page, w: it.w, s: it.s, given: given, answer: S.mode === 'read' ? it.r.join('・') : it.w, correct: ok });
+    store.add({ mode: S.mode, kind: S.kind, style: S.style, id: it.id, kyu: it.kyu, page: it.page, w: it.w, s: it.s, given: given, answer: S.mode === 'read' ? it.r.join('・') : it.w, correct: ok });
   }
 
   function readFeedback(it, given, ok) {
@@ -211,14 +316,15 @@
     var wrong = res.filter(function (r) { return !r.correct; }).map(function (r) { return r.it; });
     var face = ok === n ? '🎉' : ok >= n * 0.7 ? '😊' : '💪';
     var msg = ok === n ? '全問正解！' : ok >= n * 0.7 ? 'よくできました' : 'まちがえた問題をもう一度やってみよう';
-    var mode = S.mode, kind = S.kind;
+    var mode = S.mode, kind = S.kind, style = S.style, total = S.list.length;
 
     var main = render({
       title: headTitle() + '　結果', back: menu,
       body:
         '<div class="result">' +
         '<div class="face">' + face + '</div>' +
-        '<p class="score"><b>' + n + '問中 ' + ok + '問</b> 正解</p>' +
+        '<p class="score"><b>' + n + '問中 ' + ok + '問</b> ' + (style === 'card' ? 'わかった' : '正解') + '</p>' +
+        (n < total ? '<p class="kj-count">（全' + total + '問のうち ' + n + '問で終了）</p>' : '') +
         '<p class="lead">' + msg + '</p>' +
         '<div class="result-btns">' +
         (wrong.length ? '<button class="mbtn big primary" id="retry">まちがえた ' + wrong.length + '問をもう一度</button>' : '') +
@@ -232,9 +338,9 @@
         }).join('') +
         '</tbody></table></div>'
     });
-    if (wrong.length) main.querySelector('#retry').addEventListener('click', function () { start(mode, 'retry', wrong); });
+    if (wrong.length) main.querySelector('#retry').addEventListener('click', function () { start(mode, 'retry', wrong, style); });
     if (kind === 'normal') main.querySelector('#again').addEventListener('click', function () {
-      start(mode, 'normal', K.buildSet(currentRange().list, store.all(), mode, PER_SET, false));
+      start(mode, 'normal', K.pickList(currentRange().list, store.all(), mode, pickOpts(false)));
     });
     main.querySelector('#tomenu').addEventListener('click', menu);
   }
@@ -278,9 +384,9 @@
         dayKeys.map(function (k) { var d = days[k]; return '<tr><td>' + k + '</td><td class="num">' + d.n + '</td><td class="num">' + d.ok + '</td><td class="num">' + pct(d.ok, d.n) + '</td></tr>'; }).join('') +
         '</tbody></table>' +
         '<h2>最近の答え（50問）</h2>' +
-        '<table class="tbl small"><thead><tr><th>日付</th><th>種類</th><th>例文</th><th>答え</th><th>入力</th><th>○×</th></tr></thead><tbody>' +
+        '<table class="tbl small"><thead><tr><th>日付</th><th>種類</th><th>答え方</th><th>例文</th><th>答え</th><th>入力</th><th>○×</th></tr></thead><tbody>' +
         recent.map(function (r) {
-          return '<tr class="' + (r.correct ? 'ok' : 'ng') + '"><td>' + r.date + '</td><td>' + MODE_NAME[r.mode] + '</td><td>' + sent(r) + '</td><td>' + esc(r.answer) +
+          return '<tr class="' + (r.correct ? 'ok' : 'ng') + '"><td>' + r.date + '</td><td>' + MODE_NAME[r.mode] + '</td><td>' + STYLE_NAME[r.style === 'card' ? 'card' : 'input'] + '</td><td>' + sent(r) + '</td><td>' + esc(r.answer) +
             '</td><td>' + esc(r.given || '') + '</td><td class="mk">' + (r.correct ? '○' : '×') + '</td></tr>';
         }).join('') +
         '</tbody></table>' +
@@ -292,10 +398,10 @@
     if (!recs.length) return;
     main.querySelector('#csv').addEventListener('click', function () {
       Store.downloadCSV('漢字_記録_' + Store.today().replace(/\//g, '') + '.csv',
-        ['日付', '時刻', '種類', '級', 'ページ', '問題番号', '例文', '答え', '入力', '○×'],
+        ['日付', '時刻', '種類', '答え方', '級', 'ページ', '問題番号', '例文', '答え', '入力', '○×'],
         recs.map(function (r) {
           var t = new Date(r.ts);
-          return [r.date, t.toTimeString().slice(0, 5), MODE_NAME[r.mode], r.kyu, r.page, r.id, r.s, r.answer, r.given, r.correct ? '○' : '×'];
+          return [r.date, t.toTimeString().slice(0, 5), MODE_NAME[r.mode], STYLE_NAME[r.style === 'card' ? 'card' : 'input'], r.kyu, r.page, r.id, r.s, r.answer, r.given, r.correct ? '○' : '×'];
         }));
     });
     main.querySelector('#clear').addEventListener('click', function () {

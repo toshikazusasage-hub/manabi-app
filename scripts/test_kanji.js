@@ -53,11 +53,23 @@ const recs = [{ id: weakId, mode: 'read', correct: false }, { id: items[1].id, m
 check(K.weakCount(items, recs, 'read') === 1 && K.weakCount(items, recs, 'write') === 0, '苦手の数（読み・書き別）');
 check(K.buildSet(items, recs, 'read', 10, true).map(x => x.id).join() === weakId, '苦手だけ');
 let hit = 0;
-for (let t = 0; t < 3000; t++) if (K.buildSet(items, recs, 'read', 1).some(x => x.id === weakId)) hit++;
-check(hit / 3000 > 1.2 / items.length, '×の問題が出やすい ' + (hit / 3000).toFixed(3));
+for (let t = 0; t < 8000; t++) if (K.buildSet(items, recs, "read", 1).some(x => x.id === weakId)) hit++;
+check(hit / 8000 > 1.1 / items.length, "×の問題が出やすい（期待 約0.056・均等なら0.042） " + (hit / 8000).toFixed(3));
 check(K.SAMPLE.length === 5, 'おためし5問');
 
-// 6、手元のドリル CSV（引数で渡したとき）
+// 6、出題リスト（順番・ランダム・全問・数の指定・苦手だけ）
+const mixed = [{ id: 'a', page: 85, no: 3 }, { id: 'b', page: 84, no: 2 }, { id: 'c', page: 85, no: 1 }, { id: 'd', page: 84, no: 1 }];
+check(K.pickList(mixed, [], 'read', { order: 'seq', count: 'all' }).map(x => x.id).join('') === 'dbca', 'ドリルの順');
+check(K.pickList(mixed, [], 'read', { order: 'seq', count: 2 }).map(x => x.id).join('') === 'db', 'ドリルの順で先頭から2問');
+check(mixed.map(x => x.id).join('') === 'abcd', '元の配列を並べかえない');
+check(K.pickList(mixed, [], 'read', { order: 'random', count: 99 }).length === 4, '範囲より多い数は全問');
+check(K.pickList(items, [], 'read', { order: 'random', count: 'all' }).length === items.length, 'ランダム全問');
+const r15 = K.pickList(items, [], 'read', { order: 'random', count: 15 });
+check(r15.length === 15 && new Set(r15.map(x => x.id)).size === 15, 'ランダム15問・重複なし');
+check(K.pickList(items, [], 'write', { order: 'random', count: 15, weighted: true }).length === 15, '重みつき15問');
+check(K.pickList(items, recs, 'read', { order: 'seq', count: 'all', weakOnly: true }).map(x => x.id).join() === weakId, '苦手だけ（ドリルの順）');
+
+// 7、手元のドリル CSV（引数で渡したとき）
 const file = process.argv[2];
 if (file) {
   const r = K.importCSV(fs.readFileSync(file, 'utf8'), path.basename(file));

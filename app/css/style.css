@@ -483,3 +483,28 @@ body.course-chu .tile-title { font-size: 26px; }
   .kj-model-cell { font-size: calc(min(150px, calc((100vw - 120px) / var(--n, 2))) * .74); }
   .kj-hw-btns { margin-top: 10px; }
 }
+
+/* 漢字：答え方・順番・問題数 */
+.kj-opts .kj-seg { flex: none; }
+.kj-opts .hs-segbtn { padding: 10px 16px; font-size: 18px; }
+.kj-cnt { min-width: 88px; font-size: 22px; }
+
+/* 漢字：問題だけ */
+.kj-prog { gap: 14px; }
+.kj-bar { flex: 1; height: 12px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.kj-bar span { display: block; height: 100%; background: var(--primary); border-radius: 99px; }
+.kj-tally { font-size: 20px; white-space: nowrap; }
+.kj-tally .ok { color: var(--ok); }
+.kj-tally .ng { color: var(--ng); }
+.kj-flash { text-align: center; padding-bottom: 24px; }
+.kj-flash .qno { display: inline-block; }
+.kj-flash-sent { font-size: 44px; margin: 28px 0 20px; }
+.kj-flash-ans { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; }
+.kj-flash-main { font-size: 56px; font-weight: bold; color: var(--ok); line-height: 1.2; }
+.kj-flash-main.kj-mincho { font-family: "Hiragino Mincho ProN", "YuMincho", serif; font-size: 84px; font-weight: normal; }
+.kj-flash-sub { font-size: 24px; color: var(--sub); }
+.kj-reveal {
+  min-width: 320px; padding: 22px 30px; border-radius: 18px; font-size: 30px; font-weight: bold; color: #fff;
+  background: var(--primary); box-shadow: 0 6px 0 var(--primary-dark);
+}
+.kj-reveal:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--primary-dark); }

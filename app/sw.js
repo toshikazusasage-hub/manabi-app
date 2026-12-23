@@ -1,5 +1,5 @@
 /* オフライン用 Service Worker。ファイルを変えたら VERSION を上げる */
-var VERSION = 'v8-20261130';
+var VERSION = 'manabi-v9-20261223';
 var FILES = [
   './',
   'index.html',
@@ -31,8 +31,9 @@ self.addEventListener('install', function (e) {
 });
 
 self.addEventListener('activate', function (e) {
+  // 同じドメインの別アプリ（席決めなど）のキャッシュは消さない。'v8-…' は接頭辞を付ける前の自分のキャッシュ
   e.waitUntil(caches.keys().then(function (keys) {
-    return Promise.all(keys.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(keys.filter(function (k) { return k !== VERSION && /^(manabi-|v\d+-)/.test(k); }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 
